@@ -89,13 +89,14 @@
     .rgb-btn { width: 18px; height: 18px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: transform 0.2s; }
     .rgb-btn:hover, .rgb-btn.active { transform: scale(1.25); border-color: #fff; }
 
+    .vibe-group { display: flex; align-items: center; gap: 0.35rem; }
     .vibe-btn { background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border); color: var(--text); padding: 0.45rem 0.9rem; border-radius: 99px; font-size: 0.8rem; font-family: 'JetBrains Mono', monospace; display: flex; align-items: center; gap: 0.5rem; cursor: pointer; transition: all 0.25s; }
-    .vibe-btn:hover { border-color: var(--primary); }
+    .vibe-btn:hover, .vibe-btn.playing { border-color: var(--primary); }
     .eq-bars { display: flex; align-items: flex-end; gap: 2px; height: 12px; }
     .eq-bar { width: 3px; background: var(--primary); height: 3px; border-radius: 2px; }
-    .vibe-btn.playing .eq-bar:nth-child(1) { animation: eq 0.6s infinite ease-in-out; }
-    .vibe-btn.playing .eq-bar:nth-child(2) { animation: eq 0.6s infinite ease-in-out 0.2s; }
-    .vibe-btn.playing .eq-bar:nth-child(3) { animation: eq 0.6s infinite ease-in-out 0.4s; }
+    .vibe-btn.playing .eq-bar:nth-child(1) { animation: eq 0.55s infinite ease-in-out; }
+    .vibe-btn.playing .eq-bar:nth-child(2) { animation: eq 0.55s infinite ease-in-out 0.18s; }
+    .vibe-btn.playing .eq-bar:nth-child(3) { animation: eq 0.55s infinite ease-in-out 0.36s; }
     @keyframes eq { 0%, 100% { height: 3px; } 50% { height: 12px; } }
 
     /* Hero */
@@ -188,10 +189,15 @@
           <button class="rgb-btn" style="background: #3fb950;" onclick="setTheme('#3fb950', 'rgba(63,185,80,0.35)', '#58a6ff', this)"></button>
           <button class="rgb-btn" style="background: #ff5555;" onclick="setTheme('#ff5555', 'rgba(255,85,85,0.35)', '#ffa657', this)"></button>
         </div>
-        <button class="vibe-btn" id="vibe-toggle" onclick="toggleCodingVibe()">
-          <div class="eq-bars"><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span></div>
-          <span id="vibe-text">Lo-Fi Mode: OFF</span>
-        </button>
+        <div class="vibe-group">
+          <button class="vibe-btn" id="vibe-toggle" onclick="toggleCodingVibe()">
+            <div class="eq-bars"><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span></div>
+            <span id="vibe-text">Aura Mode: OFF</span>
+          </button>
+          <button class="vibe-btn" onclick="nextAuraTrack()" title="Switch Aura Track" style="padding: 0.45rem 0.65rem;">
+            <i class="fa-solid fa-forward-step"></i>
+          </button>
+        </div>
       </div>
     </nav>
 
@@ -304,7 +310,7 @@
     </section>
 
     <footer class="stretch-card">
-      <div class="type-target" data-speed="20">© 2026 Vaibhav Shah (IGN9TE) · Built with clean code & good music 🎧</div>
+      <div class="type-target" data-speed="20">© 2026 Vaibhav Shah (IGN9TE) · Built with clean code & good aura 🎧</div>
       <div class="social-links">
         <a href="https://github.com/IGN9TE" target="_blank" title="GitHub"><i class="fa-brands fa-github"></i></a>
         <a href="https://beacons.ai/blaza_setup" target="_blank" title="Beacons Setup Links"><i class="fa-solid fa-link"></i></a>
@@ -315,17 +321,29 @@
 
   <script>
     // ============================================================
-    // 1. AUDIO ENGINE (Louder Lo-Fi + Soft Clicks)
+    // 1. AURA FARMING AUDIO ENGINE (Subtle Volume Boost + 3 Tracks)
     // ============================================================
     let audioCtx = null;
+    let masterCompressor = null;
+
     function initAudio() {
       try {
         if (!audioCtx) {
           const AudioContext = window.AudioContext || window.webkitAudioContext;
-          if (AudioContext) audioCtx = new AudioContext();
+          if (AudioContext) {
+            audioCtx = new AudioContext();
+            masterCompressor = audioCtx.createDynamicsCompressor();
+            masterCompressor.threshold.setValueAtTime(-18, audioCtx.currentTime);
+            masterCompressor.ratio.setValueAtTime(4, audioCtx.currentTime);
+            masterCompressor.connect(audioCtx.destination);
+          }
         }
         if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
       } catch (e) {}
+    }
+
+    function getAudioOut() {
+      return masterCompressor || audioCtx.destination;
     }
 
     function playClickSFX(freq = 720, duration = 0.04, vol = 0.16) {
@@ -341,10 +359,191 @@
         gain.gain.setValueAtTime(vol, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
         osc.connect(gain);
-        gain.connect(audioCtx.destination);
+        gain.connect(getAudioOut());
         osc.start(now);
         osc.stop(now + duration);
       } catch (e) {}
+    }
+
+    const auraTracks = [
+      { name: "Aura: Dark Synth", type: "dark_synth" },
+      { name: "Aura: Slowed Phonk", type: "phonk" },
+      { name: "Lo-Fi Chill", type: "lofi" }
+    ];
+    let currentTrackIdx = 0;
+    let isPlaying = false;
+    let musicTimer = null;
+    let stepCounter = 0;
+
+    function updateVibeUI() {
+      const btn = document.getElementById('vibe-toggle');
+      const txt = document.getElementById('vibe-text');
+      btn.classList.toggle('playing', isPlaying);
+      txt.textContent = isPlaying ? `${auraTracks[currentTrackIdx].name} 🔊` : 'Aura Mode: OFF';
+    }
+
+    function toggleCodingVibe() {
+      isPlaying = !isPlaying;
+      clearTimeout(musicTimer);
+      updateVibeUI();
+      if (isPlaying) {
+        initAudio();
+        stepCounter = 0;
+        playCurrentTrackLoop();
+      }
+    }
+
+    function nextAuraTrack() {
+      currentTrackIdx = (currentTrackIdx + 1) % auraTracks.length;
+      clearTimeout(musicTimer);
+      if (!isPlaying) isPlaying = true;
+      updateVibeUI();
+      initAudio();
+      stepCounter = 0;
+      playCurrentTrackLoop();
+    }
+
+    function playCurrentTrackLoop() {
+      if (!isPlaying || !audioCtx) return;
+      const track = auraTracks[currentTrackIdx].type;
+
+      if (track === "dark_synth") {
+        playDarkAuraStep();
+      } else if (track === "phonk") {
+        playPhonkAuraStep();
+      } else {
+        playLofiChordStep();
+      }
+    }
+
+    // Track 1: Dark Cinematic Aura Synth (Memory Reboot / Slowed Edit Vibe)
+    function playDarkAuraStep() {
+      if (!isPlaying || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      // Brooding D-minor progression: D -> Bb -> G -> A
+      const bassRoots = [73.42, 58.27, 49.00, 55.00];
+      const leadArp = [293.66, 349.23, 440.00, 349.23, 293.66, 261.63, 220.00, 261.63];
+
+      const bar = Math.floor(stepCounter / 4) % bassRoots.length;
+      const rootFreq = bassRoots[bar];
+      const leadFreq = leadArp[stepCounter % leadArp.length];
+
+      // Deep Sub-Bass Drone on every 4th step (Gain: 0.22 - subtle boost)
+      if (stepCounter % 4 === 0) {
+        const sub = audioCtx.createOscillator();
+        const filter = audioCtx.createBiquadFilter();
+        const subGain = audioCtx.createGain();
+        sub.type = 'sawtooth';
+        sub.frequency.setValueAtTime(rootFreq, now);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(160, now);
+
+        subGain.gain.setValueAtTime(0.001, now);
+        subGain.gain.exponentialRampToValueAtTime(0.22, now + 0.18);
+        subGain.gain.exponentialRampToValueAtTime(0.0008, now + 1.65);
+
+        sub.connect(filter);
+        filter.connect(subGain);
+        subGain.connect(getAudioOut());
+        sub.start(now);
+        sub.stop(now + 1.7);
+      }
+
+      // Atmospheric Dark Synth Lead (Gain: 0.15)
+      const osc = audioCtx.createOscillator();
+      const lpf = audioCtx.createBiquadFilter();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(leadFreq, now);
+      lpf.type = 'lowpass';
+      lpf.frequency.setValueAtTime(950, now);
+      lpf.frequency.exponentialRampToValueAtTime(320, now + 0.42);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.15, now + 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.44);
+
+      osc.connect(lpf);
+      lpf.connect(gain);
+      gain.connect(getAudioOut());
+      osc.start(now);
+      osc.stop(now + 0.45);
+
+      stepCounter++;
+      musicTimer = setTimeout(playCurrentTrackLoop, 420);
+    }
+
+    // Track 2: Slowed Phonk Aura (808 Sub + Hypnotic Cowbell Pulse)
+    function playPhonkAuraStep() {
+      if (!isPlaying || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const melody = [329.63, 0, 329.63, 392.00, 493.88, 0, 392.00, 369.99];
+      const note = melody[stepCounter % melody.length];
+
+      // 808 Sub Kick on beat 0 & 4 (Gain: 0.22)
+      if (stepCounter % 4 === 0) {
+        const kick = audioCtx.createOscillator();
+        const kGain = audioCtx.createGain();
+        kick.type = 'sine';
+        kick.frequency.setValueAtTime(115, now);
+        kick.frequency.exponentialRampToValueAtTime(42, now + 0.22);
+
+        kGain.gain.setValueAtTime(0.22, now);
+        kGain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+
+        kick.connect(kGain);
+        kGain.connect(getAudioOut());
+        kick.start(now);
+        kick.stop(now + 0.58);
+      }
+
+      // Dark Phonk Cowbell Synth (Gain: 0.14)
+      if (note > 0) {
+        [1, 1.48].forEach(ratio => {
+          const osc = audioCtx.createOscillator();
+          const bpf = audioCtx.createBiquadFilter();
+          const gain = audioCtx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(note * ratio, now);
+          bpf.type = 'bandpass';
+          bpf.frequency.setValueAtTime(780, now);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.11, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.28);
+
+          osc.connect(bpf);
+          bpf.connect(gain);
+          gain.connect(getAudioOut());
+          osc.start(now);
+          osc.stop(now + 0.3);
+        });
+      }
+
+      stepCounter++;
+      musicTimer = setTimeout(playCurrentTrackLoop, 310);
+    }
+
+    // Track 3: Original Warm Lo-Fi Chords (Subtle Gain Boost: 0.21 / 0.15)
+    function playLofiChordStep() {
+      if (!isPlaying || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const freqs = [130.81, 261.63, 329.63, 392.00, 493.88];
+      freqs.forEach((f, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = idx === 0 ? 'triangle' : 'sine';
+        osc.frequency.value = f;
+        const peakVol = idx === 0 ? 0.21 : 0.15;
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(peakVol, now + 0.5);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.6);
+        osc.connect(gain);
+        gain.connect(getAudioOut());
+        osc.start(now);
+        osc.stop(now + 3.7);
+      });
+      musicTimer = setTimeout(playCurrentTrackLoop, 3800);
     }
 
     // ============================================================
@@ -372,7 +571,6 @@
 
     function launchBoxStretchCursors(el) {
       const rect = el.getBoundingClientRect();
-      // 4 cursors positioned at the 4 opposite corners pulling outward from center
       const job = {
         el,
         startTime: performance.now(),
@@ -424,12 +622,10 @@
         }
 
         const rect = job.el.getBoundingClientRect();
-        // Smooth fade-in at start, smooth fade-out at the end
         const alpha = progress < 0.15
           ? progress / 0.15
           : (progress > 0.72 ? Math.max(0, (1 - progress) / 0.28) : 1);
 
-        // Track all 4 opposite corners expanding outward from center
         job.cTL.x += ((rect.left - 2) - job.cTL.x) * 0.28;
         job.cTL.y += ((rect.top - 2) - job.cTL.y) * 0.28;
 
@@ -442,7 +638,6 @@
         job.cBR.x += ((rect.right + 2) - job.cBR.x) * 0.28;
         job.cBR.y += ((rect.bottom + 2) - job.cBR.y) * 0.28;
 
-        // Draw subtle dashed guide outline & corner resize handles while stretching
         sCtx.save();
         sCtx.globalAlpha = alpha * 0.75;
         sCtx.strokeStyle = activeThemeColor;
@@ -451,7 +646,6 @@
         sCtx.strokeRect(rect.left - 2, rect.top - 2, rect.width + 4, rect.height + 4);
         sCtx.setLineDash([]);
 
-        // Resize handles on all 4 corners
         sCtx.fillStyle = '#07090e';
         const handles = [
           [rect.left - 2, rect.top - 2],
@@ -465,7 +659,6 @@
         });
         sCtx.restore();
 
-        // Draw the 4 mouse cursors pulling from opposite corners
         drawPointer(sCtx, job.cTL.x, job.cTL.y, alpha, activeThemeColor);
         drawPointer(sCtx, job.cTR.x, job.cTR.y, alpha, activeThemeColor);
         drawPointer(sCtx, job.cBL.x, job.cBL.y, alpha, activeThemeColor);
@@ -560,7 +753,7 @@
     setTimeout(checkVisibleElements, 100);
 
     // ============================================================
-    // 4. INTERACTIVE CONTROLS & LOUDER LO-FI AUDIO
+    // 4. INTERACTIVE CONTROLS
     // ============================================================
     window.addEventListener('scroll', () => {
       const scrollTop = window.scrollY;
@@ -582,37 +775,6 @@
       activeThemeColor = primary;
       document.querySelectorAll('.rgb-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-    }
-
-    let isPlaying = false;
-    function toggleCodingVibe() {
-      const btn = document.getElementById('vibe-toggle');
-      const txt = document.getElementById('vibe-text');
-      isPlaying = !isPlaying;
-      btn.classList.toggle('playing', isPlaying);
-      txt.textContent = isPlaying ? 'Lo-Fi Mode: ON 🔊' : 'Lo-Fi Mode: OFF';
-      if (isPlaying) { initAudio(); playWarmChord(); }
-    }
-
-    function playWarmChord() {
-      if (!isPlaying || !audioCtx) return;
-      const now = audioCtx.currentTime;
-      const freqs = [130.81, 261.63, 329.63, 392.00, 493.88];
-      freqs.forEach((f, idx) => {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = idx === 0 ? 'triangle' : 'sine';
-        osc.frequency.value = f;
-        const peakVol = idx === 0 ? 0.18 : 0.13;
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(peakVol, now + 0.5);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.6);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now);
-        osc.stop(now + 3.7);
-      });
-      setTimeout(() => { if (isPlaying) playWarmChord(); }, 3800);
     }
 
     const termInput = document.getElementById('term-input');
