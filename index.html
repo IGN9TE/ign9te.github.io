@@ -12,7 +12,7 @@
   <style>
     :root {
       --bg: #07090e;
-      --card-bg: rgba(18, 23, 33, 0.72);
+      --card-bg: rgba(18, 23, 33, 0.86);
       --border: rgba(255, 255, 255, 0.09);
       --primary: #58a6ff;
       --primary-glow: rgba(88, 166, 255, 0.35);
@@ -22,56 +22,99 @@
     }
 
     * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body { background-color: var(--bg); color: var(--text); font-family: 'Plus Jakarta Sans', sans-serif; overflow-x: hidden; min-height: 100vh; }
 
-    /* Custom Cursor Follower */
-    .cursor-dot, .cursor-ring { position: fixed; top: 0; left: 0; transform: translate(-50%, -50%); pointer-events: none; z-index: 9999; border-radius: 50%; }
-    .cursor-dot { width: 8px; height: 8px; background: var(--primary); box-shadow: 0 0 12px var(--primary); }
-    .cursor-ring { width: 36px; height: 36px; border: 1.5px solid var(--primary); transition: width 0.2s, height 0.2s, background-color 0.2s, border-color 0.3s; }
+    /* Top Scroll Progress Bar */
+    #build-progress {
+      position: fixed; top: 0; left: 0; height: 3px; width: 0%;
+      background: linear-gradient(90deg, var(--primary), var(--secondary));
+      box-shadow: 0 0 12px var(--primary); z-index: 10002; transition: width 0.2s ease-out;
+    }
 
-    /* Interactive Canvas Background */
+    /* Overlay Canvas for Layout-Stretching Cursors */
+    #stretch-canvas {
+      position: fixed; inset: 0; z-index: 9990; pointer-events: none;
+    }
+
+    /* Ambient Background */
     #bg-canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
     .ambient-light { position: fixed; width: 650px; height: 650px; border-radius: 50%; background: radial-gradient(circle, var(--primary-glow) 0%, transparent 70%); top: 15%; left: 50%; transform: translate(-50%, -50%); filter: blur(90px); z-index: 0; pointer-events: none; transition: background 0.5s ease; }
     .wrapper { max-width: 1120px; margin: 0 auto; padding: 2rem 1.5rem 5rem; position: relative; z-index: 1; }
 
-    /* Top Navigation & RGB Switcher */
-    nav { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.5rem; background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; backdrop-filter: blur(16px); margin-bottom: 3.5rem; flex-wrap: wrap; gap: 1rem; }
-    .brand { display: flex; align-items: center; gap: 0.65rem; font-weight: 800; font-size: 1.3rem; letter-spacing: 1px; }
-    .brand i { color: var(--primary); filter: drop-shadow(0 0 8px var(--primary)); transition: color 0.3s; }
-    .nav-controls { display: flex; align-items: center; gap: 1.25rem; }
+    /* ============================================================
+       CENTER-OUTWARD LAYOUT BOX STRETCHING ANIMATION
+       ============================================================ */
+    .stretch-card {
+      opacity: 0.15;
+      transform: scale(0.76);
+      transform-origin: center center;
+      border: 1px dashed var(--primary);
+      background: var(--card-bg);
+      will-change: transform, opacity;
+      transition: transform 0.95s cubic-bezier(0.16, 1, 0.3, 1),
+                  opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1),
+                  border-color 0.8s ease;
+    }
 
-    /* RGB Theme Orbs */
+    .stretch-card.stretched {
+      opacity: 1;
+      transform: scale(1);
+      border: 1px solid var(--border);
+    }
+
+    /* Live Typing Caret */
+    .type-cursor {
+      display: inline-block;
+      width: 2.5px;
+      height: 1em;
+      background-color: var(--primary);
+      margin-left: 3px;
+      vertical-align: -0.12em;
+      animation: blinkCaret 0.7s steps(2) infinite;
+    }
+    @keyframes blinkCaret {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    /* Navigation */
+    nav { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.5rem; border-radius: 16px; backdrop-filter: blur(16px); margin-bottom: 3.5rem; flex-wrap: wrap; gap: 1rem; }
+    .brand { display: flex; align-items: center; gap: 0.65rem; font-weight: 800; font-size: 1.3rem; letter-spacing: 1px; }
+    .brand i { color: var(--primary); filter: drop-shadow(0 0 8px var(--primary)); }
+    .nav-controls { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+
     .rgb-picker { display: flex; align-items: center; gap: 0.5rem; background: rgba(0, 0, 0, 0.35); padding: 0.4rem 0.75rem; border-radius: 99px; border: 1px solid var(--border); }
-    .rgb-label { font-size: 0.75rem; font-family: 'JetBrains Mono', monospace; color: var(--muted); margin-right: 0.25rem; }
+    .rgb-label { font-size: 0.75rem; font-family: 'JetBrains Mono', monospace; color: var(--muted); }
     .rgb-btn { width: 18px; height: 18px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: transform 0.2s; }
     .rgb-btn:hover, .rgb-btn.active { transform: scale(1.25); border-color: #fff; }
 
-    /* Music Vibe Equalizer Button */
     .vibe-btn { background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border); color: var(--text); padding: 0.45rem 0.9rem; border-radius: 99px; font-size: 0.8rem; font-family: 'JetBrains Mono', monospace; display: flex; align-items: center; gap: 0.5rem; cursor: pointer; transition: all 0.25s; }
     .vibe-btn:hover { border-color: var(--primary); }
     .eq-bars { display: flex; align-items: flex-end; gap: 2px; height: 12px; }
-    .eq-bar { width: 3px; background: var(--primary); height: 3px; border-radius: 2px; transition: height 0.2s; }
+    .eq-bar { width: 3px; background: var(--primary); height: 3px; border-radius: 2px; }
     .vibe-btn.playing .eq-bar:nth-child(1) { animation: eq 0.6s infinite ease-in-out; }
     .vibe-btn.playing .eq-bar:nth-child(2) { animation: eq 0.6s infinite ease-in-out 0.2s; }
     .vibe-btn.playing .eq-bar:nth-child(3) { animation: eq 0.6s infinite ease-in-out 0.4s; }
     @keyframes eq { 0%, 100% { height: 3px; } 50% { height: 12px; } }
 
-    /* Hero Section */
-    .hero { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 2rem; align-items: center; margin-bottom: 4rem; }
+    /* Hero */
+    .hero { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 2rem; align-items: center; margin-bottom: 4.5rem; }
     @media (max-width: 850px) { .hero { grid-template-columns: 1fr; } }
+    .hero-card { padding: 1.75rem; border-radius: 16px; }
     .status-pill { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.9rem; border-radius: 99px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border); font-size: 0.82rem; color: var(--primary); margin-bottom: 1.25rem; font-family: 'JetBrains Mono', monospace; }
-    .hero h1 { font-size: clamp(2.4rem, 5vw, 3.6rem); font-weight: 800; line-height: 1.12; margin-bottom: 1rem; }
+    .hero h1 { font-size: clamp(2.3rem, 5vw, 3.5rem); font-weight: 800; line-height: 1.12; margin-bottom: 1rem; min-height: 2.25em; }
     .gradient-text { background: linear-gradient(135deg, var(--primary), var(--secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    .hero p { color: var(--muted); font-size: 1.05rem; line-height: 1.65; margin-bottom: 1.75rem; }
+    .hero p { color: var(--muted); font-size: 1.05rem; line-height: 1.65; margin-bottom: 1.75rem; min-height: 4.9em; }
     .btn-group { display: flex; gap: 1rem; flex-wrap: wrap; }
     .btn { padding: 0.8rem 1.5rem; border-radius: 10px; font-weight: 600; font-size: 0.95rem; text-decoration: none; display: inline-flex; align-items: center; gap: 0.6rem; cursor: pointer; transition: all 0.25s; }
     .btn-primary { background: var(--primary); color: #05070a; box-shadow: 0 0 20px var(--primary-glow); }
     .btn-primary:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 0 30px var(--primary-glow); }
-    .btn-outline { background: var(--card-bg); color: var(--text); border: 1px solid var(--border); }
+    .btn-outline { background: rgba(255,255,255,0.04); color: var(--text); border: 1px solid var(--border); }
     .btn-outline:hover { border-color: var(--primary); transform: translateY(-3px); }
 
-    /* Interactive Terminal Widget */
-    .terminal { background: #0d1117; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5); font-family: 'JetBrains Mono', monospace; }
+    /* Terminal */
+    .terminal { border-radius: 14px; overflow: hidden; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5); font-family: 'JetBrains Mono', monospace; }
     .terminal-header { background: #161b22; padding: 0.75rem 1rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); }
     .term-dots { display: flex; gap: 6px; }
     .term-dots span { width: 11px; height: 11px; border-radius: 50%; }
@@ -85,50 +128,54 @@
     .cmd-chip { font-size: 0.72rem; font-family: 'JetBrains Mono', monospace; padding: 0.25rem 0.6rem; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border); border-radius: 6px; color: var(--muted); cursor: pointer; transition: all 0.2s; }
     .cmd-chip:hover { color: var(--primary); border-color: var(--primary); }
 
-    /* Interactive Workspace & Setup Explorer */
+    /* Setup Inspector */
     .section-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; }
     .section-header h2 { font-size: 1.65rem; display: flex; align-items: center; gap: 0.6rem; }
-    .setup-explorer { display: grid; grid-template-columns: 1.3fr 0.7fr; gap: 1.5rem; margin-bottom: 4rem; }
+    .setup-explorer { display: grid; grid-template-columns: 1.3fr 0.7fr; gap: 1.5rem; margin-bottom: 4.5rem; }
     @media (max-width: 850px) { .setup-explorer { grid-template-columns: 1fr; } }
-    .desk-blueprint { background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; padding: 2rem; position: relative; min-height: 320px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
-    .schematic-zone { position: relative; width: 100%; height: 230px; border: 1px dashed rgba(255, 255, 255, 0.12); border-radius: 12px; background: rgba(0, 0, 0, 0.25); }
+    .desk-blueprint { border-radius: 16px; padding: 2rem; min-height: 320px; display: flex; flex-direction: column; justify-content: space-between; }
+    .schematic-zone { position: relative; width: 100%; height: 230px; border: 1px dashed rgba(255, 255, 255, 0.15); border-radius: 12px; background: rgba(0, 0, 0, 0.25); }
     .hotspot { position: absolute; padding: 0.45rem 0.85rem; background: rgba(13, 17, 23, 0.9); border: 1.5px solid var(--primary); border-radius: 8px; font-size: 0.78rem; font-family: 'JetBrains Mono', monospace; color: var(--text); cursor: pointer; display: flex; align-items: center; gap: 0.45rem; box-shadow: 0 0 15px var(--primary-glow); transition: transform 0.2s, background 0.2s; }
     .hotspot:hover, .hotspot.active { background: var(--primary); color: #05070a; font-weight: 700; transform: scale(1.07); }
     .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: pulse 1.5s infinite; }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
-    .setup-detail-panel { background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; padding: 1.75rem; display: flex; flex-direction: column; justify-content: center; }
+    .setup-detail-panel { border-radius: 16px; padding: 1.75rem; display: flex; flex-direction: column; justify-content: center; }
     .spec-badge { display: inline-block; font-size: 0.75rem; font-family: 'JetBrains Mono', monospace; color: var(--primary); margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 1px; }
-    .setup-detail-panel h3 { font-size: 1.4rem; margin-bottom: 0.75rem; }
-    .setup-detail-panel p { color: var(--muted); font-size: 0.95rem; line-height: 1.6; margin-bottom: 1.25rem; }
+    .setup-detail-panel h3 { font-size: 1.4rem; margin-bottom: 0.75rem; min-height: 1.4em; }
+    .setup-detail-panel p { color: var(--muted); font-size: 0.95rem; line-height: 1.6; margin-bottom: 1.25rem; min-height: 4.8em; }
 
-    /* Interactive Skill Filter & Cards */
+    /* Skill Cards */
     .filter-tabs { display: flex; gap: 0.5rem; }
     .tab-btn { background: var(--card-bg); border: 1px solid var(--border); color: var(--muted); padding: 0.45rem 1rem; border-radius: 8px; font-size: 0.85rem; cursor: pointer; transition: all 0.2s; }
     .tab-btn.active, .tab-btn:hover { border-color: var(--primary); color: var(--text); background: rgba(255, 255, 255, 0.07); }
-    .bento-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem; margin-bottom: 4rem; }
-    .bento-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 14px; padding: 1.6rem; transition: transform 0.2s, border-color 0.25s; position: relative; overflow: hidden; }
-    .bento-card:hover { border-color: var(--primary); transform: translateY(-4px); }
+    .bento-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem; margin-bottom: 4.5rem; }
+    .bento-card { border-radius: 14px; padding: 1.6rem; transition: transform 0.25s, border-color 0.25s; }
+    .bento-card:hover { border-color: var(--primary) !important; transform: translateY(-4px); }
     .bento-card i { font-size: 1.6rem; color: var(--primary); margin-bottom: 1rem; }
-    .bento-card h3 { font-size: 1.15rem; margin-bottom: 0.5rem; }
-    .bento-card p { color: var(--muted); font-size: 0.9rem; line-height: 1.55; }
+    .bento-card h3 { font-size: 1.15rem; margin-bottom: 0.5rem; min-height: 1.4em; }
+    .bento-card p { color: var(--muted); font-size: 0.9rem; line-height: 1.55; min-height: 3.1em; }
     .skill-meter { margin-top: 1rem; background: rgba(255, 255, 255, 0.07); height: 6px; border-radius: 99px; overflow: hidden; }
-    .skill-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--secondary)); border-radius: 99px; }
+    .skill-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary), var(--secondary)); border-radius: 99px; transition: width 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.25s; }
 
     /* Footer */
-    footer { border-top: 1px solid var(--border); padding-top: 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; color: var(--muted); font-size: 0.9rem; }
+    footer { border-radius: 14px; padding: 1.5rem; color: var(--muted); font-size: 0.9rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
     .social-links { display: flex; gap: 0.75rem; }
-    .social-links a { width: 40px; height: 40px; border-radius: 10px; background: var(--card-bg); border: 1px solid var(--border); color: var(--text); display: flex; align-items: center; justify-content: center; text-decoration: none; transition: all 0.2s; }
+    .social-links a { width: 40px; height: 40px; border-radius: 10px; background: rgba(255,255,255,0.04); border: 1px solid var(--border); color: var(--text); display: flex; align-items: center; justify-content: center; text-decoration: none; transition: all 0.2s; }
     .social-links a:hover { border-color: var(--primary); color: var(--primary); transform: translateY(-3px); }
   </style>
 </head>
 <body>
-  <div class="cursor-dot" id="cursor-dot"></div>
-  <div class="cursor-ring" id="cursor-ring"></div>
+  <div id="build-progress"></div>
+
+  <!-- Layout-Stretching Mouse Cursors Canvas -->
+  <canvas id="stretch-canvas"></canvas>
+
+  <!-- Ambient Background -->
   <canvas id="bg-canvas"></canvas>
   <div class="ambient-light"></div>
 
   <div class="wrapper">
-    <nav>
+    <nav class="stretch-card">
       <div class="brand">
         <i class="fa-solid fa-fire-flame-curved"></i>
         <span>IGN9TE</span>
@@ -149,24 +196,24 @@
     </nav>
 
     <section class="hero">
-      <div>
-        <div class="status-pill"><i class="fa-solid fa-code-branch"></i> 1st Year CS Engineering · Creator</div>
-        <h1>Hi, I'm <span class="gradient-text">Vaibhav Shah</span></h1>
-        <p>Aspiring Software Developer & Desk Setup Content Creator. Building a strong foundation in Data Structures, OOP, and clean web interfaces while sharing workspace aesthetics and tech reels.</p>
+      <div class="hero-card stretch-card">
+        <div class="status-pill"><i class="fa-solid fa-code-branch"></i> <span class="type-target" data-speed="25">1st Year CS Engineering · Creator</span></div>
+        <h1><span class="type-target" data-speed="40" data-highlight="Vaibhav Shah">Hi, I'm Vaibhav Shah</span></h1>
+        <p class="type-target" data-speed="14">Aspiring Software Developer & Desk Setup Content Creator. Building a strong foundation in Data Structures, OOP, and clean web interfaces while sharing workspace aesthetics and tech reels.</p>
         <div class="btn-group">
           <a href="https://github.com/IGN9TE" target="_blank" class="btn btn-primary"><i class="fa-brands fa-github"></i> GitHub Profile</a>
           <a href="https://beacons.ai/blaza_setup" target="_blank" class="btn btn-outline"><i class="fa-solid fa-sliders"></i> Desk Setup Links</a>
         </div>
       </div>
 
-      <div class="terminal">
+      <div class="terminal stretch-card">
         <div class="terminal-header">
           <div class="term-dots"><span style="background: #ff5f56;"></span><span style="background: #ffbd2e;"></span><span style="background: #27c93f;"></span></div>
           <span class="term-title">ign9te@workspace: ~ (interactive)</span>
         </div>
         <div class="terminal-body" id="term-body" onclick="document.getElementById('term-input').focus()">
           <div class="term-output" id="term-output">
-            <div>Welcome to <span class="cmd-prompt">IGN9TE OS v2.6</span>. Type <span class="cmd-prompt">help</span> or click a command below:</div>
+            <div><span class="type-target" data-speed="18">Welcome to IGN9TE OS v2.6. Type help or click a command below:</span></div>
           </div>
           <div class="term-input-line">
             <span class="cmd-prompt">ign9te:~$</span>
@@ -178,6 +225,7 @@
           <span class="cmd-chip" onclick="runCmd('skills')">skills</span>
           <span class="cmd-chip" onclick="runCmd('setup')">setup</span>
           <span class="cmd-chip" onclick="runCmd('socials')">socials</span>
+          <span class="cmd-chip" onclick="runCmd('replay')">replay</span>
           <span class="cmd-chip" onclick="runCmd('clear')">clear</span>
         </div>
       </div>
@@ -185,22 +233,19 @@
 
     <section>
       <div class="section-header">
-        <h2><i class="fa-solid fa-desktop" style="color: var(--primary);"></i> Interactive Setup Inspector</h2>
-        <span style="color: var(--muted); font-size: 0.9rem;">Click any hotspot on the blueprint to inspect gear</span>
+        <h2><i class="fa-solid fa-desktop" style="color: var(--primary);"></i> <span class="type-target" data-speed="30">Interactive Setup Inspector</span></h2>
+        <span style="color: var(--muted); font-size: 0.9rem;">Click hotspots to inspect gear</span>
       </div>
 
       <div class="setup-explorer">
-        <div class="desk-blueprint">
+        <div class="desk-blueprint stretch-card">
           <div class="schematic-zone">
-            <!-- 4K OLED Hotspot -->
             <div class="hotspot active" style="top: 15%; left: 32%;" onclick="inspectGear('display', this)">
               <span class="pulse-dot"></span> Wall-Mounted 4K OLED
             </div>
-            <!-- Poster Decor Hotspot -->
             <div class="hotspot" style="top: 18%; right: 8%;" onclick="inspectGear('decor', this)">
               <span class="pulse-dot"></span> Anime & Auto Posters
             </div>
-            <!-- Lenovo LOQ Hotspot -->
             <div class="hotspot" style="bottom: 22%; left: 10%;" onclick="inspectGear('pc', this)">
               <span class="pulse-dot"></span> Lenovo LOQ 4050
             </div>
@@ -211,10 +256,10 @@
           </div>
         </div>
 
-        <div class="setup-detail-panel" id="gear-panel">
+        <div class="setup-detail-panel stretch-card" id="gear-panel">
           <span class="spec-badge" id="gear-tag">DISPLAY CONFIG</span>
-          <h3 id="gear-title">Wall-Mounted 4K OLED TV</h3>
-          <p id="gear-desc">Expansive 4K OLED command-center view, perfect for timeline video editing, split-screen IDE coding, and gaming.</p>
+          <h3 id="gear-title" class="type-target" data-speed="28">Wall-Mounted 4K OLED TV</h3>
+          <p id="gear-desc" class="type-target" data-speed="14">Expansive 4K OLED command-center view, perfect for timeline video editing, split-screen IDE coding, and gaming.</p>
           <a href="https://beacons.ai/blaza_setup" target="_blank" class="btn btn-outline" style="align-self: flex-start; padding: 0.55rem 1.1rem; font-size: 0.85rem;">View Full Gear List <i class="fa-solid fa-arrow-right"></i></a>
         </div>
       </div>
@@ -222,7 +267,7 @@
 
     <section>
       <div class="section-header">
-        <h2><i class="fa-solid fa-layer-group" style="color: var(--primary);"></i> Stack & Creative Focus</h2>
+        <h2><i class="fa-solid fa-layer-group" style="color: var(--primary);"></i> <span class="type-target" data-speed="30">Stack & Creative Focus</span></h2>
         <div class="filter-tabs">
           <button class="tab-btn active" onclick="filterCards('all', this)">All</button>
           <button class="tab-btn" onclick="filterCards('code', this)">Code & DSA</button>
@@ -231,35 +276,35 @@
       </div>
 
       <div class="bento-grid" id="bento-grid">
-        <div class="bento-card" data-category="code">
+        <div class="bento-card stretch-card" data-category="code">
           <i class="fa-brands fa-java"></i>
-          <h3>Java & Object-Oriented Programming</h3>
-          <p>Building modular applications and mastering core OOP principles and data structures.</p>
-          <div class="skill-meter"><div class="skill-fill" style="width: 85%;"></div></div>
+          <h3 class="type-target" data-speed="26">Java & Object-Oriented Programming</h3>
+          <p class="type-target" data-speed="15">Building modular applications and mastering core OOP principles and data structures.</p>
+          <div class="skill-meter"><div class="skill-fill" data-target="85%"></div></div>
         </div>
-        <div class="bento-card" data-category="code">
+        <div class="bento-card stretch-card" data-category="code">
           <i class="fa-solid fa-microchip"></i>
-          <h3>C & C++ Problem Solving</h3>
-          <p>Writing fast, memory-efficient algorithms and tackling foundational engineering challenges.</p>
-          <div class="skill-meter"><div class="skill-fill" style="width: 80%;"></div></div>
+          <h3 class="type-target" data-speed="26">C & C++ Problem Solving</h3>
+          <p class="type-target" data-speed="15">Writing fast, memory-efficient algorithms and tackling foundational engineering challenges.</p>
+          <div class="skill-meter"><div class="skill-fill" data-target="80%"></div></div>
         </div>
-        <div class="bento-card" data-category="code">
+        <div class="bento-card stretch-card" data-category="code">
           <i class="fa-brands fa-html5"></i>
-          <h3>Modern Web Interfaces</h3>
-          <p>Crafting responsive HTML5 & CSS layouts with interactive JavaScript animations.</p>
-          <div class="skill-meter"><div class="skill-fill" style="width: 75%;"></div></div>
+          <h3 class="type-target" data-speed="26">Modern Web Interfaces</h3>
+          <p class="type-target" data-speed="15">Crafting responsive HTML5 & CSS layouts with interactive JavaScript animations.</p>
+          <div class="skill-meter"><div class="skill-fill" data-target="75%"></div></div>
         </div>
-        <div class="bento-card" data-category="creator">
+        <div class="bento-card stretch-card" data-category="creator">
           <i class="fa-solid fa-video"></i>
-          <h3>Tech Reels & Video Editing</h3>
-          <p>Creating engaging Instagram content (@blaza_official) around desk setups, student life, and coding.</p>
-          <div class="skill-meter"><div class="skill-fill" style="width: 90%;"></div></div>
+          <h3 class="type-target" data-speed="26">Tech Reels & Video Editing</h3>
+          <p class="type-target" data-speed="15">Creating engaging Instagram content (@blaza_official) around desk setups, student life, and coding.</p>
+          <div class="skill-meter"><div class="skill-fill" data-target="90%"></div></div>
         </div>
       </div>
     </section>
 
-    <footer>
-      <div>© 2026 Vaibhav Shah (IGN9TE) · Built with clean code & good music 🎧</div>
+    <footer class="stretch-card">
+      <div class="type-target" data-speed="20">© 2026 Vaibhav Shah (IGN9TE) · Built with clean code & good music 🎧</div>
       <div class="social-links">
         <a href="https://github.com/IGN9TE" target="_blank" title="GitHub"><i class="fa-brands fa-github"></i></a>
         <a href="https://beacons.ai/blaza_setup" target="_blank" title="Beacons Setup Links"><i class="fa-solid fa-link"></i></a>
@@ -269,12 +314,263 @@
   </div>
 
   <script>
-    const dot = document.getElementById('cursor-dot');
-    const ring = document.getElementById('cursor-ring');
-    window.addEventListener('mousemove', (e) => {
-      dot.style.left = `${e.clientX}px`;
-      dot.style.top = `${e.clientY}px`;
-      ring.animate({ left: `${e.clientX}px`, top: `${e.clientY}px` }, { duration: 180, fill: 'forwards' });
+    // ============================================================
+    // 1. AUDIO ENGINE (Louder Lo-Fi + Soft Clicks)
+    // ============================================================
+    let audioCtx = null;
+    function initAudio() {
+      try {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) audioCtx = new AudioContext();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      } catch (e) {}
+    }
+
+    function playClickSFX(freq = 720, duration = 0.04, vol = 0.16) {
+      try {
+        initAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(150, now + duration);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      } catch (e) {}
+    }
+
+    // ============================================================
+    // 2. 4-CORNER OPPOSITE MOUSE STRETCH ANIMATION FROM CENTER
+    // ============================================================
+    const sCanvas = document.getElementById('stretch-canvas');
+    const sCtx = sCanvas.getContext('2d');
+    let activeThemeColor = '#58a6ff';
+    let activeStretchJobs = [];
+    let isStretchLoopRunning = false;
+
+    function resizeStretchCanvas() {
+      sCanvas.width = window.innerWidth;
+      sCanvas.height = window.innerHeight;
+    }
+    resizeStretchCanvas();
+    window.addEventListener('resize', resizeStretchCanvas);
+
+    function wakeStretchLoop() {
+      if (!isStretchLoopRunning) {
+        isStretchLoopRunning = true;
+        requestAnimationFrame(renderStretchCursors);
+      }
+    }
+
+    function launchBoxStretchCursors(el) {
+      const rect = el.getBoundingClientRect();
+      // 4 cursors positioned at the 4 opposite corners pulling outward from center
+      const job = {
+        el,
+        startTime: performance.now(),
+        duration: 1050,
+        cTL: { x: rect.left, y: rect.top },
+        cTR: { x: rect.right, y: rect.top },
+        cBL: { x: rect.left, y: rect.bottom },
+        cBR: { x: rect.right, y: rect.bottom }
+      };
+      activeStretchJobs.push(job);
+      wakeStretchLoop();
+    }
+
+    function drawPointer(ctx, x, y, alpha, color) {
+      if (alpha <= 0.01) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(x, y);
+
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, 14);
+      ctx.lineTo(4, 10.5);
+      ctx.lineTo(7, 16.5);
+      ctx.lineTo(9.2, 15.4);
+      ctx.lineTo(6.2, 9.4);
+      ctx.lineTo(11, 9.4);
+      ctx.closePath();
+
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = '#05070a';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function renderStretchCursors(now) {
+      sCtx.clearRect(0, 0, sCanvas.width, sCanvas.height);
+
+      for (let i = activeStretchJobs.length - 1; i >= 0; i--) {
+        const job = activeStretchJobs[i];
+        const elapsed = now - job.startTime;
+        const progress = elapsed / job.duration;
+
+        if (progress >= 1) {
+          activeStretchJobs.splice(i, 1);
+          continue;
+        }
+
+        const rect = job.el.getBoundingClientRect();
+        // Smooth fade-in at start, smooth fade-out at the end
+        const alpha = progress < 0.15
+          ? progress / 0.15
+          : (progress > 0.72 ? Math.max(0, (1 - progress) / 0.28) : 1);
+
+        // Track all 4 opposite corners expanding outward from center
+        job.cTL.x += ((rect.left - 2) - job.cTL.x) * 0.28;
+        job.cTL.y += ((rect.top - 2) - job.cTL.y) * 0.28;
+
+        job.cTR.x += ((rect.right + 2) - job.cTR.x) * 0.28;
+        job.cTR.y += ((rect.top - 2) - job.cTR.y) * 0.28;
+
+        job.cBL.x += ((rect.left - 2) - job.cBL.x) * 0.28;
+        job.cBL.y += ((rect.bottom + 2) - job.cBL.y) * 0.28;
+
+        job.cBR.x += ((rect.right + 2) - job.cBR.x) * 0.28;
+        job.cBR.y += ((rect.bottom + 2) - job.cBR.y) * 0.28;
+
+        // Draw subtle dashed guide outline & corner resize handles while stretching
+        sCtx.save();
+        sCtx.globalAlpha = alpha * 0.75;
+        sCtx.strokeStyle = activeThemeColor;
+        sCtx.lineWidth = 1.2;
+        sCtx.setLineDash([4, 3]);
+        sCtx.strokeRect(rect.left - 2, rect.top - 2, rect.width + 4, rect.height + 4);
+        sCtx.setLineDash([]);
+
+        // Resize handles on all 4 corners
+        sCtx.fillStyle = '#07090e';
+        const handles = [
+          [rect.left - 2, rect.top - 2],
+          [rect.right + 2, rect.top - 2],
+          [rect.left - 2, rect.bottom + 2],
+          [rect.right + 2, rect.bottom + 2]
+        ];
+        handles.forEach(([hx, hy]) => {
+          sCtx.fillRect(hx - 3, hy - 3, 6, 6);
+          sCtx.strokeRect(hx - 3, hy - 3, 6, 6);
+        });
+        sCtx.restore();
+
+        // Draw the 4 mouse cursors pulling from opposite corners
+        drawPointer(sCtx, job.cTL.x, job.cTL.y, alpha, activeThemeColor);
+        drawPointer(sCtx, job.cTR.x, job.cTR.y, alpha, activeThemeColor);
+        drawPointer(sCtx, job.cBL.x, job.cBL.y, alpha, activeThemeColor);
+        drawPointer(sCtx, job.cBR.x, job.cBR.y, alpha, activeThemeColor);
+      }
+
+      if (activeStretchJobs.length > 0) {
+        requestAnimationFrame(renderStretchCursors);
+      } else {
+        isStretchLoopRunning = false;
+        sCtx.clearRect(0, 0, sCanvas.width, sCanvas.height);
+      }
+    }
+
+    // ============================================================
+    // 3. TYPEWRITER REVEAL ENGINE
+    // ============================================================
+    document.querySelectorAll('.type-target').forEach(el => {
+      el.dataset.fullText = el.textContent.trim();
+      el.textContent = '';
+    });
+
+    function typeTextElement(el, customText = null) {
+      if (!el) return;
+      if (el._typeTimer) clearInterval(el._typeTimer);
+
+      const text = customText !== null ? customText : (el.dataset.fullText || '');
+      const speed = parseInt(el.dataset.speed || '22', 10);
+      const highlight = el.dataset.highlight || '';
+
+      el.textContent = '';
+      const cursor = document.createElement('span');
+      cursor.className = 'type-cursor';
+      el.appendChild(cursor);
+
+      let index = 0;
+      el._typeTimer = setInterval(() => {
+        if (index < text.length) {
+          index++;
+          const currentSlice = text.slice(0, index);
+
+          if (highlight && currentSlice.includes(highlight)) {
+            const parts = currentSlice.split(highlight);
+            el.innerHTML = `${parts[0]}<span class="gradient-text">${highlight}</span>${parts[1] || ''}`;
+          } else {
+            el.textContent = currentSlice;
+          }
+          el.appendChild(cursor);
+        } else {
+          clearInterval(el._typeTimer);
+          setTimeout(() => {
+            if (cursor.parentNode === el) cursor.remove();
+          }, 500);
+        }
+      }, speed);
+    }
+
+    function revealElement(el) {
+      if (el.dataset.revealed === 'true') return;
+      el.dataset.revealed = 'true';
+
+      if (el.classList.contains('stretch-card')) {
+        launchBoxStretchCursors(el);
+        el.classList.add('stretched');
+        el.querySelectorAll('.skill-fill').forEach(bar => {
+          bar.style.width = bar.dataset.target;
+        });
+      }
+
+      const targets = el.classList.contains('type-target')
+        ? [el]
+        : Array.from(el.querySelectorAll('.type-target'));
+
+      targets.forEach((t, idx) => {
+        setTimeout(() => typeTextElement(t), 240 + idx * 170);
+      });
+    }
+
+    function checkVisibleElements() {
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+      document.querySelectorAll('.stretch-card, .section-header .type-target').forEach(el => {
+        if (el.dataset.revealed === 'true') return;
+        const rect = el.getBoundingClientRect();
+        if (rect.top < vh * 0.92 && rect.bottom > 0) {
+          revealElement(el);
+        }
+      });
+    }
+
+    window.addEventListener('scroll', checkVisibleElements, { passive: true });
+    window.addEventListener('resize', checkVisibleElements);
+    setTimeout(checkVisibleElements, 100);
+
+    // ============================================================
+    // 4. INTERACTIVE CONTROLS & LOUDER LO-FI AUDIO
+    // ============================================================
+    window.addEventListener('scroll', () => {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = docHeight > 0 ? (scrollTop / docHeight) * 100 : 100;
+      document.getElementById('build-progress').style.width = `${progress}%`;
+    }, { passive: true });
+
+    document.querySelectorAll('button, .btn, .cmd-chip, .hotspot').forEach(el => {
+      el.addEventListener('click', () => playClickSFX(780, 0.045, 0.22));
     });
 
     let activeParticleColor = '#58a6ff';
@@ -283,33 +579,38 @@
       document.documentElement.style.setProperty('--primary-glow', glow);
       document.documentElement.style.setProperty('--secondary', secondary);
       activeParticleColor = primary;
+      activeThemeColor = primary;
       document.querySelectorAll('.rgb-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
     }
 
-    let audioCtx = null;
     let isPlaying = false;
     function toggleCodingVibe() {
       const btn = document.getElementById('vibe-toggle');
       const txt = document.getElementById('vibe-text');
       isPlaying = !isPlaying;
       btn.classList.toggle('playing', isPlaying);
-      txt.textContent = isPlaying ? 'Lo-Fi Mode: ON 🎧' : 'Lo-Fi Mode: OFF';
-      if (isPlaying) { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); playWarmChord(); }
+      txt.textContent = isPlaying ? 'Lo-Fi Mode: ON 🔊' : 'Lo-Fi Mode: OFF';
+      if (isPlaying) { initAudio(); playWarmChord(); }
     }
+
     function playWarmChord() {
       if (!isPlaying || !audioCtx) return;
       const now = audioCtx.currentTime;
-      const freqs = [261.63, 329.63, 392.00, 493.88];
-      freqs.forEach(f => {
+      const freqs = [130.81, 261.63, 329.63, 392.00, 493.88];
+      freqs.forEach((f, idx) => {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc.type = 'sine'; osc.frequency.value = f;
+        osc.type = idx === 0 ? 'triangle' : 'sine';
+        osc.frequency.value = f;
+        const peakVol = idx === 0 ? 0.18 : 0.13;
         gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(0.018, now + 0.8);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.5);
-        osc.connect(gain); gain.connect(audioCtx.destination);
-        osc.start(now); osc.stop(now + 3.6);
+        gain.gain.exponentialRampToValueAtTime(peakVol, now + 0.5);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.6);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 3.7);
       });
       setTimeout(() => { if (isPlaying) playWarmChord(); }, 3800);
     }
@@ -318,11 +619,12 @@
     const termOutput = document.getElementById('term-output');
     const termBody = document.getElementById('term-body');
     const commands = {
-      help: "Available commands: <span class='cmd-prompt'>about</span>, <span class='cmd-prompt'>skills</span>, <span class='cmd-prompt'>setup</span>, <span class='cmd-prompt'>socials</span>, <span class='cmd-prompt'>clear</span>",
+      help: "Available commands: <span class='cmd-prompt'>about</span>, <span class='cmd-prompt'>skills</span>, <span class='cmd-prompt'>setup</span>, <span class='cmd-prompt'>socials</span>, <span class='cmd-prompt'>replay</span>, <span class='cmd-prompt'>clear</span>",
       about: "Vaibhav Shah (IGN9TE) — 1st-year B.Tech Computer Engineering student & content creator passionate about DSA, OOP, and aesthetic setups.",
       skills: "Languages & Tools: Java, C++, C, HTML5, Modern CSS, Git, VS Code.",
       setup: "Rig: Lenovo LOQ (Ryzen 7 7700 + RTX 4050 8GB), Wall-mounted 4K OLED Display.",
-      socials: "GitHub: github.com/IGN9TE | IG: @blaza_official | Hub: beacons.ai/blaza_setup"
+      socials: "GitHub: github.com/IGN9TE | IG: @blaza_official | Hub: beacons.ai/blaza_setup",
+      replay: "Replaying center-outward box stretch and typing animations..."
     };
 
     function runCmd(raw) {
@@ -332,8 +634,25 @@
       const response = commands[cmd] || `Command not found: ${cmd}. Type <span class='cmd-prompt'>help</span> for options.`;
       termOutput.innerHTML += `<div><span class="cmd-prompt">ign9te:~$</span> ${cmd}</div><div style="color: #8b949e;">→ ${response}</div>`;
       termBody.scrollTop = termBody.scrollHeight;
+      if (cmd === 'replay') {
+        activeStretchJobs.length = 0;
+        document.querySelectorAll('.stretch-card').forEach(el => {
+          el.classList.remove('stretched');
+          el.dataset.revealed = 'false';
+          el.querySelectorAll('.skill-fill').forEach(b => b.style.width = '0%');
+        });
+        document.querySelectorAll('.type-target').forEach(el => {
+          el.dataset.revealed = 'false';
+          el.textContent = '';
+        });
+        setTimeout(checkVisibleElements, 150);
+      }
     }
-    termInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { runCmd(termInput.value); termInput.value = ''; } });
+
+    termInput.addEventListener('keydown', (e) => {
+      playClickSFX(e.key === 'Enter' ? 420 : 900, 0.03, 0.2);
+      if (e.key === 'Enter') { runCmd(termInput.value); termInput.value = ''; }
+    });
 
     const gearData = {
       display: { tag: "DISPLAY CONFIG", title: "Wall-Mounted 4K OLED TV", desc: "Expansive 4K OLED command-center view, perfect for timeline video editing, split-screen IDE coding, and gaming." },
@@ -346,22 +665,28 @@
       el.classList.add('active');
       const item = gearData[key];
       document.getElementById('gear-tag').textContent = item.tag;
-      document.getElementById('gear-title').textContent = item.title;
-      document.getElementById('gear-desc').textContent = item.desc;
+      typeTextElement(document.getElementById('gear-title'), item.title);
+      typeTextElement(document.getElementById('gear-desc'), item.desc);
     }
 
     function filterCards(category, btn) {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      document.querySelectorAll('.bento-card').forEach(card => { card.style.display = (category === 'all' || card.dataset.category === category) ? 'block' : 'none'; });
+      document.querySelectorAll('.bento-card').forEach(card => {
+        card.style.display = (category === 'all' || card.dataset.category === category) ? 'block' : 'none';
+      });
+      checkVisibleElements();
     }
 
+    // Subtle Background Particle Network
     const canvas = document.getElementById('bg-canvas');
     const ctx = canvas.getContext('2d');
     let particles = [];
     function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
     resize(); window.addEventListener('resize', resize);
-    for (let i = 0; i < 50; i++) { particles.push({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, vx: (Math.random() - 0.5) * 0.6, vy: (Math.random() - 0.5) * 0.6, r: Math.random() * 2 + 1 }); }
+    for (let i = 0; i < 36; i++) {
+      particles.push({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, vx: (Math.random() - 0.5) * 0.4, vy: (Math.random() - 0.5) * 0.4, r: Math.random() * 2 + 1 });
+    }
     function animate() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       particles.forEach((p, i) => {
@@ -369,10 +694,13 @@
         if (p.x < 0 || p.x > canvas.width) p.vx *= -1;
         if (p.y < 0 || p.y > canvas.height) p.vy *= -1;
         ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = activeParticleColor; ctx.globalAlpha = 0.35; ctx.fill();
+        ctx.fillStyle = activeParticleColor; ctx.globalAlpha = 0.2; ctx.fill();
         for (let j = i + 1; j < particles.length; j++) {
           const dx = p.x - particles[j].x; const dy = p.y - particles[j].y; const dist = Math.hypot(dx, dy);
-          if (dist < 120) { ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(particles[j].x, particles[j].y); ctx.strokeStyle = activeParticleColor; ctx.globalAlpha = 0.12 * (1 - dist / 120); ctx.stroke(); }
+          if (dist < 110) {
+            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(particles[j].x, particles[j].y);
+            ctx.strokeStyle = activeParticleColor; ctx.globalAlpha = 0.07 * (1 - dist / 110); ctx.stroke();
+          }
         }
       });
       requestAnimationFrame(animate);
